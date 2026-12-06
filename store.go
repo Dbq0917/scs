@@ -25,6 +25,17 @@ type Store interface {
 	Commit(token string, b []byte, expiry time.Time) (err error)
 }
 
+// Quarantiner is an optional interface for stores which can isolate a record
+// that cannot be decoded. It is used when a stored session is structurally
+// readable by the store but the configured Codec cannot decode its contents.
+//
+// Quarantine should retain the record for diagnostic purposes, remove it from
+// the active set, and leave other sessions untouched. If the record does not
+// exist, Quarantine should be a no-op and return nil.
+type Quarantiner interface {
+	Quarantine(token string) error
+}
+
 // IterableStore is the interface for session stores which support iteration.
 type IterableStore interface {
 	// All should return a map containing data for all active sessions (i.e.

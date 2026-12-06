@@ -6,7 +6,7 @@
 ## Features
 
 - Automatic loading and saving of session data via middleware.
-- Choice of 19 different server-side session stores including PostgreSQL, MySQL, MSSQL, SQLite, Redis and many others. Custom session stores are also supported.
+- Choice of 20 different server-side session stores including PostgreSQL, MySQL, MSSQL, SQLite, Redis and many others. Custom session stores are also supported.
 - Supports multiple sessions per request, 'flash' messages, session token regeneration, idle and absolute session timeouts, and 'remember me' functionality.
 - Easy to extend and customize. Communicate session tokens to/from clients in HTTP headers or request/response bodies.
 - Efficient design. Smaller, faster and uses less memory than [gorilla/sessions](https://github.com/gorilla/sessions).
@@ -150,7 +150,9 @@ Or for more fine-grained control you can load and save sessions within your indi
 
 ### Configuring the Session Store
 
-By default SCS uses an in-memory store for session data. This is convenient (no setup!) and very fast, but all session data will be lost when your application is stopped or restarted. Therefore it's useful for applications where data loss is an acceptable trade off for fast performance, or for prototyping and testing purposes. In most production applications you will want to use a persistent session store like PostgreSQL or MySQL instead.
+By default SCS uses an in-memory store for session data. This is convenient (no setup!) and very fast, but each process has its own copy of the data: sessions are lost when your application is stopped or restarted, and multiple instances behind a load balancer do not see each other's updates. Therefore it's useful for prototyping and testing, but not for production applications which require durable or shared sessions.
+
+Use the built-in [filestore](https://github.com/alexedwards/scs/tree/master/filestore) for a shared directory when the application instances already share a filesystem. Updates are atomic and crash-safe, old records remain readable, and corrupt records are isolated instead of failing requests. Alternatively use a persistent store like PostgreSQL, MySQL or Redis.
 
 The session stores currently included are shown in the table below. Please click the links for usage instructions and examples.
 
@@ -163,6 +165,7 @@ The session stores currently included are shown in the table below. Please click
 | [cockroachdbstore](https://github.com/alexedwards/scs/tree/master/cockroachdbstore) | [CockroachDB](https://www.cockroachlabs.com/)                                   | N | N | Y |
 | [consulstore](https://github.com/alexedwards/scs/tree/master/consulstore)           | [Consul](https://www.consul.io/)                                                | N | Y | Y |
 | [etcdstore](https://github.com/alexedwards/scs/tree/master/etcdstore)               | [Etcd](https://etcd.io/)                                                        | N | N | Y |
+| [filestore](https://github.com/alexedwards/scs/tree/master/filestore)               | Shared directory                                                                | Y | N | Y |
 | [firestore](https://github.com/alexedwards/scs/tree/master/firestore)               | [Google Cloud Firestore](https://cloud.google.com/firestore)                    | N | ? | Y |
 | [gormstore](https://github.com/alexedwards/scs/tree/master/gormstore)               | [GORM](https://gorm.io/index.html) (ORM for PostgreSQL/MySQL/SQLite/MSSQL/TiDB)   | N | N | Y |
 | [leveldbstore](https://github.com/alexedwards/scs/tree/master/leveldbstore)         | [LevelDB](https://github.com/syndtr/goleveldb)                                  | Y | N | N |

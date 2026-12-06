@@ -3,6 +3,7 @@ package scs
 import (
 	"bytes"
 	"encoding/gob"
+	"encoding/json"
 	"time"
 )
 
@@ -43,9 +44,38 @@ func (GobCodec) Decode(b []byte) (time.Time, map[string]interface{}, error) {
 	}{}
 
 	r := bytes.NewReader(b)
-	if err := gob.NewDecoder(r).Decode(&aux); err != nil {
-		return time.Time{}, nil, err
+	decodeErr := gob.NewDecoder(r).Decode(&aux)
+	if decodeErr == nil {
+		if aux.Values == nil {
+			aux.Values = make(map[string]interface{})
+		}
+		return aux.Deadline, aux.Values, nil
 	}
 
-	return aux.Deadline, aux.Values, nil
+	// A previous version may have stored only the values map. Gob ignores
+	// fields which are absent from the encoded value, so decoding into the
+	// current envelope above handles most old records. The fallbacks below
+	// cover stores which wrote a bare map or a JSON envelope.
+	var values map[string]interface{}
+	if err := gob.NewDecoder(bytes.NewReader(b)).Decode(&values); err == nil && values != nil {
+		return time.Time{}, values, nil
+	}
+
+	var jsonAux struct {
+		Deadline time.Time
+		Values   map[string]interface{}
+		Expiry   time.Time
+	}
+	if err := json.Unmarshal(b, &jsonAux); err == nil && jsonAux.Values != nil {
+		if jsonAux.Deadline.IsZero() {
+			jsonAux.Deadline = jsonAux.Expiry
+		}
+		return jsonAux.Deadline, jsonAux.Values, nil
+	}
+
+	if err := json.Unmarshal(b, &values); err == nil && values != nil {
+		return time.Time{}, values, nil
+	}
+
+	return time.Time{}, nil, decodeErr
 }

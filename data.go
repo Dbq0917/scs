@@ -97,7 +97,24 @@ func (s *SessionManager) Load(ctx context.Context, token string) (context.Contex
 
 	sd.deadline, sd.values, err = s.Codec.Decode(b)
 	if err != nil {
+		if q, ok := s.Store.(Quarantiner); ok {
+			_ = q.Quarantine(token)
+			ctx = s.addSessionDataToContext(ctx, newSessionData(s.Lifetime, s.IdleTimeout))
+			sd = s.getSessionDataFromContext(ctx)
+			sd.status = Modified
+			return ctx, nil
+		}
 		return nil, err
+	}
+
+	if sd.values == nil {
+		sd.values = make(map[string]interface{})
+	}
+
+	// Records written by an older release may not contain a deadline. Fill in
+	// the configured lifetime rather than rejecting the ticket.
+	if sd.deadline.IsZero() {
+		sd.deadline = time.Now().Add(s.Lifetime).UTC()
 	}
 
 	// If the deadline has already passed, do not restore the session. Returning
@@ -591,7 +608,17 @@ func (s *SessionManager) Iterate(ctx context.Context, fn func(context.Context) e
 
 		sd.deadline, sd.values, err = s.Codec.Decode(b)
 		if err != nil {
+			if q, ok := s.Store.(Quarantiner); ok {
+				_ = q.Quarantine(token)
+				continue
+			}
 			return err
+		}
+		if sd.values == nil {
+			sd.values = make(map[string]interface{})
+		}
+		if sd.deadline.IsZero() {
+			sd.deadline = time.Now().Add(s.Lifetime).UTC()
 		}
 
 		ctx = s.addSessionDataToContext(ctx, sd)
